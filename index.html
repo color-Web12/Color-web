@@ -1,0 +1,271 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>หน้าใส่สีตาราง - สแตนเชียร์กีฬาโซนหุบเขา</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;font-family:Arial,sans-serif;background:#f3f5f8;color:#222}
+.container{width:100%;max-width:1500px;margin:auto}
+.header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.header h2{margin:0;font-size:23px}
+button{border:0;border-radius:8px;padding:10px 16px;cursor:pointer;font-size:14px}
+.panel{background:#fff;border:1px solid #e7e9ed;border-radius:13px;padding:18px;margin-bottom:20px}
+.section-title{font-size:18px;font-weight:bold;margin-bottom:8px}
+.description{color:#888;font-size:13px;margin-bottom:15px}
+.table-scroll{width:100%;overflow-x:auto;padding:5px 2px 14px;-webkit-overflow-scrolling:touch}
+.student-grid{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:max-content;min-width:max-content;margin:0}
+.column-letters{display:grid;grid-template-columns:14px repeat(24,42px) 14px;gap:5px;width:max-content}
+.student-row{display:grid;grid-template-columns:repeat(24,42px);gap:5px;width:max-content}
+.row-letter{display:flex;align-items:center;justify-content:center;color:#c5cbd3;font-size:10px;user-select:none}
+.student{width:42px;height:42px;border:1.4px solid #343a40;border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px;cursor:pointer;user-select:none}
+.student.active{outline:3px solid #3984d6;outline-offset:2px}
+.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.palette{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.swatch{width:32px;height:32px;border:2px solid #d4d8de;border-radius:7px;padding:0;min-width:32px}
+.swatch.active{outline:3px solid #3984d6;outline-offset:2px}
+.save{background:#176b3a;color:white}
+.download{background:#285b96;color:white}
+.clear{background:#555;color:white}
+.status{font-size:13px;color:#666;min-height:18px;margin-top:10px}
+@media(max-width:600px){
+body{padding:10px}
+.panel{padding:13px}
+.header h2{font-size:19px}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+  <div class="header">
+    <h2>สแตนเชียร์กีฬาโซนหุบเขา — หน้าใส่สี</h2>
+  </div>
+
+  <section class="panel">
+    <div class="section-title">ตารางนักเรียน 1–240</div>
+    <div class="description">
+      
+    </div>
+
+    <div class="table-scroll">
+      <div class="student-grid" id="studentGrid"></div>
+    </div>
+
+    <div class="tools">
+      <strong>เลือกสี:</strong>
+      <div class="palette" id="palette"></div>
+      <button class="save" onclick="saveColors()">บันทึกสี</button>
+      <button class="download" onclick="downloadTable()">ดาวน์โหลดเฉพาะตาราง</button>
+      <button class="clear" onclick="clearAll()">ล้างสีทั้งหมด</button>
+    </div>
+
+    <div class="status" id="status">พร้อมใช้งาน</div>
+  </section>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+<script>
+const colorsList = [
+  "#ffffff", "#000000", "#ff0000", "#ff7a00", "#ffd400",
+  "#00a650", "#00bcd4", "#1677ff", "#673ab7", "#e91e63",
+  "#8b5a2b", "#808080"
+];
+
+let colors = {};
+let selectedNumber = null;
+let selectedColor = "#ff0000";
+
+function setStatus(message){
+  document.getElementById("status").textContent = message || "";
+}
+
+// สร้างแถบสี
+function createPalette(){
+  const p = document.getElementById("palette");
+  p.innerHTML = "";
+
+  colorsList.forEach(color => {
+    const b = document.createElement("button");
+    b.className = "swatch" + (color === selectedColor ? " active" : "");
+    b.style.background = color;
+    b.title = color;
+
+    b.onclick = () => {
+      selectedColor = color;
+      createPalette();
+
+      if(selectedNumber !== null){
+        applySelectedColor();
+      }
+    };
+
+    p.appendChild(b);
+  });
+}
+
+// สร้างตาราง 240 ช่อง รูปแบบเดิม
+function createStudents(){
+  const grid = document.getElementById("studentGrid");
+  grid.innerHTML = "";
+
+  // ตัวอักษรด้านบน
+  const top = document.createElement("div");
+  top.className = "column-letters";
+  top.appendChild(document.createElement("span"));
+
+  for(let c = 0; c < 24; c++){
+    const s = document.createElement("span");
+    s.className = "row-letter";
+    s.textContent = String.fromCharCode(65 + c);
+    top.appendChild(s);
+  }
+
+  top.appendChild(document.createElement("span"));
+  grid.appendChild(top);
+
+  // ตารางตัวเลข
+  for(let row = 9; row >= 0; row--){
+    const line = document.createElement("div");
+    line.className = "student-row";
+
+    for(let col = 0; col < 24; col++){
+      const n = row * 24 + col + 1;
+      const cell = document.createElement("div");
+
+      cell.className = "student" + (selectedNumber === n ? " active" : "");
+      cell.textContent = n;
+      cell.dataset.number = n;
+      cell.style.backgroundColor = colors[n] || "#ffffff";
+
+      cell.onclick = () => {
+        selectedNumber = n;
+        applySelectedColor();
+        createStudents();
+      };
+
+      line.appendChild(cell);
+    }
+
+    grid.appendChild(line);
+  }
+
+  // ตัวอักษรด้านล่าง
+  const bottom = document.createElement("div");
+  bottom.className = "column-letters";
+  bottom.appendChild(document.createElement("span"));
+
+  for(let c = 0; c < 24; c++){
+    const s = document.createElement("span");
+    s.className = "row-letter";
+    s.textContent = String.fromCharCode(65 + c);
+    bottom.appendChild(s);
+  }
+
+  bottom.appendChild(document.createElement("span"));
+  grid.appendChild(bottom);
+}
+
+// ลงสีช่องที่เลือก
+function applySelectedColor(){
+  if(selectedNumber === null) return;
+
+  colors[selectedNumber] = selectedColor;
+
+  const cell = document.querySelector(
+    '.student[data-number="' + selectedNumber + '"]'
+  );
+
+  if(cell){
+    cell.style.backgroundColor = selectedColor;
+  }
+
+  setStatus("เลือกสีให้ช่องหมายเลข " + selectedNumber + " แล้ว");
+}
+
+// บันทึกสีลงในเครื่อง
+function saveColors(){
+  try{
+    localStorage.setItem("sataenCheerColors", JSON.stringify(colors));
+    setStatus("บันทึกสีในเครื่องเรียบร้อยแล้ว");
+  }catch(e){
+    setStatus("บันทึกไม่สำเร็จ");
+  }
+}
+
+// โหลดสีที่เคยบันทึก
+function loadColors(){
+  try{
+    const saved = localStorage.getItem("sataenCheerColors");
+    if(saved){
+      colors = JSON.parse(saved) || {};
+    }
+  }catch(e){
+    colors = {};
+  }
+}
+
+// ล้างสีทั้งหมด
+function clearAll(){
+  if(!confirm("ต้องการล้างสีทั้งหมดหรือไม่?")) return;
+
+  colors = {};
+  selectedNumber = null;
+
+  saveColors();
+  createStudents();
+  setStatus("ล้างสีทั้งหมดแล้ว");
+}
+
+// ดาวน์โหลดเฉพาะตาราง
+async function downloadTable(){
+  const grid = document.getElementById("studentGrid");
+
+  if(typeof html2canvas !== "function"){
+    setStatus("โหลดเครื่องมือสร้างรูปไม่สำเร็จ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่");
+    return;
+  }
+
+  const oldSelection = selectedNumber;
+  const oldCell = oldSelection !== null
+    ? document.querySelector('.student[data-number="' + oldSelection + '"]')
+    : null;
+
+  if(oldCell) oldCell.classList.remove("active");
+
+  try{
+    const canvas = await html2canvas(grid, {
+      backgroundColor: "#ffffff",
+      scale: 2,
+      width: grid.scrollWidth,
+      windowWidth: grid.scrollWidth
+    });
+
+    const a = document.createElement("a");
+    a.download = "Sataen-Cheer-Table.png";
+    a.href = canvas.toDataURL("image/png");
+    a.click();
+
+    setStatus("ดาวน์โหลดตารางเรียบร้อยแล้ว");
+  }catch(e){
+    console.error(e);
+    setStatus("ดาวน์โหลดไม่สำเร็จ กรุณาลองใหม่");
+  }
+
+  if(oldCell) oldCell.classList.add("active");
+}
+
+// เริ่มต้นเว็บไซต์
+loadColors();
+createPalette();
+createStudents();
+</script>
+
+</body>
+</html>
